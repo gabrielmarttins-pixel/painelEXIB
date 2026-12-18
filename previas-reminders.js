@@ -22,7 +22,10 @@
   balloon.setAttribute('aria-label', 'Lembrete de desempenho prévio');
   balloon.hidden = true;
   balloon.innerHTML = `
-    <p role="status"></p>
+    <div class="previas-reminder-message">
+      <img src="assets/mascote-avisos.png" width="58" height="58" alt="" loading="lazy">
+      <p role="status"></p>
+    </div>
     <div class="previas-reminder-actions">
       <button class="button primary" type="button">Enviado</button>
       <button class="button secondary" type="button">Adiar</button>

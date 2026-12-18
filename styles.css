@@ -498,7 +498,9 @@ button:disabled{cursor:wait;opacity:.7}
   border-right: 1px solid #c8ddff;
   background: inherit;
 }
-.previas-reminder p { margin: 0 0 14px; font-weight: 700; line-height: 1.4; }
+.previas-reminder-message { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.previas-reminder-message img { flex: none; object-fit: contain; }
+.previas-reminder p { margin: 0; font-weight: 700; line-height: 1.4; }
 .previas-reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .previas-reminder-actions .button { padding: 9px 15px; }
 @media print { .previas-reminder { display: none; } }
