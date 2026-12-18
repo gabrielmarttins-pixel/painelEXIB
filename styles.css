@@ -520,15 +520,29 @@ button:disabled{cursor:wait;opacity:.7}
   cursor: pointer;
 }
 .previas-checklist-items input {
+  appearance: none;
+  flex: 0 0 17px;
   width: 17px;
   height: 17px;
   margin: 0;
-  accent-color: #087649;
+  padding: 0;
+  border: 1px solid #829bb6;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.previas-checklist-items input:checked {
+  border: 4px solid #fff;
+  background: #087649;
+}
+.previas-checklist-items input:focus-visible {
+  outline: 2px solid #17233f;
+  outline-offset: 2px;
 }
 .previas-checklist-items label:has(input:checked) {
   background: linear-gradient(110deg, #00a86b, #00c97b);
   border-color: transparent;
-  color: #10281f;
+  color: #fff;
 }
 
 
