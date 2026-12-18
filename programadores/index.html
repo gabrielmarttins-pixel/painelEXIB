@@ -6,7 +6,7 @@
   <base href="../">
   <title>Painel dos Programadores - TV Globo DF</title>
   <link rel="icon" type="image/png" href="assets/plim-plim.png">
-  <link rel="stylesheet" href="styles.css?v=20261029-3">
+  <link rel="stylesheet" href="styles.css?v=urgent-card-2">
 </head>
 <body class="analyst-page">
   <header class="topbar">
@@ -23,14 +23,6 @@
     </div>
   </header>
 
-  <aside class="maestro-reminder" id="maestroReminder" aria-live="polite" hidden>
-    <div><strong>Atualização do Maestro</strong><span id="maestroReminderText">Envie a versão atualizada do Maestro.</span></div>
-    <div class="maestro-reminder-actions">
-      <button class="button primary" id="maestroReminderConnect" type="button">Enviar arquivo agora</button>
-      <button class="maestro-reminder-dismiss" id="maestroReminderDismiss" type="button" aria-label="Dispensar este aviso" title="Dispensar este aviso">&times;</button>
-    </div>
-  </aside>
-
   <main class="preview-shell analyst-shell">
     <section class="preview-section links-section links-top" id="linksSection">
       <div class="links-carousel">
@@ -45,7 +37,7 @@
         <p class="eyebrow">PAINEL DOS PROGRAMADORES</p>
         <h1>Painel de exibição</h1>
         <p class="date" id="reportDateDisplay" hidden>Carregando data...</p>
-        <p class="hero-copy">Clique nos cards de jornais, estratégia de grade e status dos programas locais para editar.</p>
+        <p class="hero-copy">Clique nos cards de programas locais para alterar o status.</p>
       </div>
     </section>
 
@@ -81,12 +73,12 @@
       <div class="preview-cards" id="notesView"></div>
     </section>
 
-    <section class="preview-section" id="newsSection">
+    <section class="preview-section" id="newsSection" hidden>
       <div class="preview-section-title"><div><div class="section-title-line"><h2>Previs&atilde;o dos jornais</h2><span class="maestro-date-badge" id="newsMaestroDate" hidden></span></div><p class="analyst-hint">Clique em um card para editar jornal, in&iacute;cio, produ&ccedil;&atilde;o, blocos e observa&ccedil;&otilde;es.</p></div></div>
       <div class="preview-cards" id="newsView"></div>
     </section>
 
-    <section class="preview-section strategy-section" id="strategySection">
+    <section class="preview-section strategy-section" id="strategySection" hidden>
       <div class="preview-section-title strategy-title-row">
         <div>
           <div class="section-title-line"><h2>Estrat&eacute;gia de grade</h2><span class="maestro-date-badge" id="strategyMaestroDate" hidden></span></div>
@@ -120,7 +112,7 @@
       <div class="preview-cards"></div>
     </section>
 
-    <div class="report-download-panel" data-export-control>
+    <div class="report-download-panel" data-export-control hidden>
       <div><strong>Relatório do painel</strong><span>Gere um arquivo HTML com todas as informações atuais.</span></div>
       <button class="button primary" id="generateHtmlReport" type="button">Gerar Relatório</button>
     </div>
@@ -138,6 +130,7 @@
   <script src="defaults.js?v=20260810-3"></script>
   <script src="maestro.js?v=20261004-1"></script>
   <script src="storage.js?v=20261029-1"></script>
-  <script src="analistas.js?v=20261029-3"></script>
+  <script src="analistas.js?v=handoff-save-1"></script>
+  <script src="previas-reminders.js"></script>
 </body>
 </html>

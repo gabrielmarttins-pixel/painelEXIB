@@ -27,6 +27,8 @@ let currentPersistentUpdatedAt = '';
 let saveTimer;
 let activeEditor = null;
 let hasPendingSync = false;
+let onlineSave;
+const PENDING_HANDOFF_KEY = `${STORAGE_KEY}-pending-handoff`;
 let shouldSaveFullReport = false;
 let isServiceHandoffEditing = false;
 const HISTORY_LIMIT_LOCAL = 10;
@@ -396,7 +398,6 @@ function saveServiceHandoff() {
   const editor = document.querySelector('#serviceHandoffEditor');
   if (!editor) return;
   reportData.serviceHandoffHtml = sanitizeInlineHtml(editor.innerHTML);
-  scheduleSave();
   commitHistoryAction();
 }
 
@@ -419,8 +420,15 @@ function closeServiceHandoffEditor() {
   const editor = document.querySelector('#serviceHandoffEditor');
   if (editor) reportData.serviceHandoffHtml = sanitizeInlineHtml(editor.innerHTML);
   isServiceHandoffEditing = false;
+  if (supabaseClient) {
+    localStorage.setItem(PENDING_HANDOFF_KEY, JSON.stringify({
+      html: reportData.serviceHandoffHtml
+    }));
+  }
   scheduleSave();
+  clearTimeout(saveTimer);
   renderServiceHandoff();
+  saveOnline();
 }
 
 function bindServiceHandoffEditor() {
@@ -1026,7 +1034,14 @@ function mergeAnalystChanges(base, edited) {
   return merged;
 }
 
-async function saveOnline() {
+function saveOnline() {
+  if (!onlineSave) {
+    onlineSave = flushOnlineSave().finally(() => { onlineSave = null; });
+  }
+  return onlineSave;
+}
+
+async function flushOnlineSave() {
   if (!supabaseClient) {
     saveStatus.textContent = 'Salvo neste navegador';
     if (lastUpdateStatus) lastUpdateStatus.textContent = 'Última atualização: modo local';
@@ -1064,8 +1079,11 @@ async function saveOnline() {
     latestPayload = null;
   }
 
-  const payloadBase = latestPayload || currentRemotePayload || reportData;
-  const merged = shouldSaveFullReport ? reportData : mergeAnalystChanges(payloadBase, reportData);
+  const pendingHandoff = localStorage.getItem(PENDING_HANDOFF_KEY);
+  const editedData = cleanReportData(reportData);
+  if (pendingHandoff !== null) editedData.serviceHandoffHtml = JSON.parse(pendingHandoff).html;
+  const payloadBase = latestPayload || currentRemotePayload || editedData;
+  const merged = shouldSaveFullReport ? editedData : mergeAnalystChanges(payloadBase, editedData);
   const { payload, row, error } = await saveRemoteReport(supabaseClient, merged, payloadBase);
   if (error) {
     console.error(error);
@@ -1075,7 +1093,7 @@ async function saveOnline() {
     return;
   }
 
-  const { error: persistentError } = await savePersistentSharedData(reportData);
+  const { error: persistentError } = await savePersistentSharedData(merged);
   if (persistentError) {
     console.error(persistentError);
     hasPendingSync = true;
@@ -1084,9 +1102,15 @@ async function saveOnline() {
     return;
   }
 
+  currentRemotePayload = payload;
+  if (localStorage.getItem(PENDING_HANDOFF_KEY) !== pendingHandoff) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveOnline, 0);
+    return;
+  }
+  if (pendingHandoff !== null) localStorage.removeItem(PENDING_HANDOFF_KEY);
   hasPendingSync = false;
   shouldSaveFullReport = false;
-  currentRemotePayload = payload;
   reportData = applyDefaults(cleanReportData(payload || merged));
   saveLocal();
   if (lastUpdateStatus) lastUpdateStatus.textContent = formatLastUpdate(payload?._meta);
@@ -1130,11 +1154,17 @@ async function loadReport(force = false, reportDate = reportData.reportDate || t
   activeStrategyTab = strategyTabForDate(reportDate);
   const panelData = { ...(remoteData || baseData), reportDate, weekday: weekdayFor(reportDate) };
   reportData = applyDefaults(applyPersistentCoordinatorData(panelData, persistentData));
+  const pendingHandoff = localStorage.getItem(PENDING_HANDOFF_KEY);
+  if (pendingHandoff !== null) {
+    reportData.serviceHandoffHtml = JSON.parse(pendingHandoff).html;
+    hasPendingSync = true;
+  }
   saveLocal();
   render();
   initializeHistory(reportData);
   if (!currentRemotePayload && lastUpdateStatus) lastUpdateStatus.textContent = supabaseClient ? 'Última atualização: ainda não sincronizado' : 'Última atualização: modo local';
   saveStatus.textContent = force ? 'Dados atualizados' : 'Painel carregado';
+  if (pendingHandoff !== null) await saveOnline();
 }
 
 async function pollRemoteChanges() {
@@ -1209,45 +1239,6 @@ async function copyPreviousEditableSections(sectionList, successLabel = 'Informa
   saveStatus.textContent = supabaseClient ? `${successLabel}; sincronizacao online agendada` : `${successLabel} neste navegador`;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveOnline, SAVE_DELAY_MS);
-}
-
-function maestroReminderOccurrence(now = new Date()) {
-  const candidates = [];
-  const addCandidate = (date, hour, minute) => {
-    const candidate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute, 0, 0);
-    if (candidate <= now) candidates.push(candidate);
-  };
-  addCandidate(now, 6, 30);
-  addCandidate(now, 22, 0);
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  addCandidate(yesterday, 22, 0);
-  return candidates.sort((a, b) => b - a)[0];
-}
-
-function maestroReminderKey(occurrence = maestroReminderOccurrence()) {
-  if (!occurrence) return '';
-  const date = `${occurrence.getFullYear()}-${String(occurrence.getMonth() + 1).padStart(2, '0')}-${String(occurrence.getDate()).padStart(2, '0')}`;
-  const time = `${String(occurrence.getHours()).padStart(2, '0')}${String(occurrence.getMinutes()).padStart(2, '0')}`;
-  return `${STORAGE_KEY}-maestro-reminder-${date}-${time}`;
-}
-
-function updateMaestroReminder() {
-  const reminder = document.querySelector('#maestroReminder');
-  if (!reminder) return;
-  const occurrence = maestroReminderOccurrence();
-  const key = maestroReminderKey(occurrence);
-  const dismissed = key && localStorage.getItem(key) === 'done';
-  reminder.hidden = !occurrence || dismissed;
-  if (!reminder.hidden) {
-    const time = occurrence.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    document.querySelector('#maestroReminderText').textContent = `Aviso das ${time}: envie a versão atualizada do Maestro.`;
-  }
-}
-
-function dismissMaestroReminder() {
-  const key = maestroReminderKey();
-  if (key) localStorage.setItem(key, 'done');
-  updateMaestroReminder();
 }
 
 function collectReportStyles() {
@@ -1364,7 +1355,6 @@ async function importMaestroFile(file) {
       await savePersistentSharedData(reportData);
       saveStatus.textContent = 'Dados do Maestro importados neste navegador';
     }
-    dismissMaestroReminder();
   } catch (error) {
     console.error(error);
     alert(`Não foi possível importar o arquivo do Maestro. ${error.message || ''}`.trim());
@@ -1378,8 +1368,6 @@ document.querySelector('#addStrategyProgram')?.addEventListener('click', addStra
 document.querySelector('#copyPreviousDayButton')?.addEventListener('click', copyPreviousDay);
 document.querySelector('#refreshButton').addEventListener('click', () => loadReport(true, reportData.reportDate || todayKey()));
 document.querySelector('#maestroButton')?.addEventListener('click', () => document.querySelector('#maestroFileInput')?.click());
-document.querySelector('#maestroReminderConnect')?.addEventListener('click', () => document.querySelector('#maestroFileInput')?.click());
-document.querySelector('#maestroReminderDismiss')?.addEventListener('click', dismissMaestroReminder);
 document.querySelector('#generateHtmlReport')?.addEventListener('click', generateHtmlReport);
 document.querySelector('#linksPrev')?.addEventListener('click', () => scrollLinks(-1));
 document.querySelector('#linksNext')?.addEventListener('click', () => scrollLinks(1));
@@ -1399,8 +1387,6 @@ loadReport().catch(error => {
   saveStatus.textContent = 'Falha ao iniciar; usando modo local';
   if (lastUpdateStatus) lastUpdateStatus.textContent = 'Última atualização: modo local';
 });
-updateMaestroReminder();
-setInterval(updateMaestroReminder, 30000);
 setInterval(() => {
   if (activeEditor || isServiceHandoffActive()) return;
   if (hasPendingSync) saveOnline();
