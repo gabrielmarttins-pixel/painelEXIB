@@ -394,6 +394,7 @@ button:disabled{cursor:wait;opacity:.7}
 .analyst-shell{width:min(1120px,calc(100% - 32px));display:flex;flex-direction:column}
 .analyst-shell #linksSection{order:0}
 .analyst-shell .analyst-hero{order:1}
+.analyst-shell .previas-checklist{order:2;margin-top:16px}
 .analyst-shell .handoff-section{order:2}
 .analyst-shell #highlightsSection{order:3}
 .analyst-shell #notesSection{order:4}
@@ -501,6 +502,34 @@ button:disabled{cursor:wait;opacity:.7}
 .previas-reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .previas-reminder-actions .button { padding: 9px 15px; }
 @media print { .previas-reminder { display: none; } }
+
+.previas-checklist-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.previas-checklist-items label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid #d7e5f7;
+  border-radius: 999px;
+  background: #f5f9ff;
+  color: #17233f;
+  cursor: pointer;
+}
+.previas-checklist-items input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #087649;
+}
+.previas-checklist-items label:has(input:checked) {
+  background: linear-gradient(110deg, #00a86b, #00c97b);
+  border-color: transparent;
+  color: #10281f;
+}
 
 
 
