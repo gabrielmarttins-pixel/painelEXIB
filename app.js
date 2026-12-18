@@ -10,7 +10,10 @@ const {
   sections,
   teamCrests
 } = window.GloboConfig;
-const { day27Highlight, fridayProgram, strategyPrograms, wednesdayNote, weekdayNews } = window.GloboDefaults;
+const {
+  fridayProgram, strategyPrograms, wednesdayNote, weekdayNews, isGloboComunidadeNoticeDay,
+  emergencyBreakNote, isEmergencyBreakNoticeDay, moveEmergencyBreakNotice
+} = window.GloboDefaults;
 const {
   cleanReportData,
   createSupabaseClient,
@@ -131,12 +134,12 @@ function normalizeProduction(value) {
 function updateEmpty(section) {
   const container = document.querySelector(`#${sections[section].container}`);
   const existing = container.querySelector('.empty-state');
-  if (container.querySelector('.item-card')) existing?.remove();
+  if (container.querySelector('.item-card:not([hidden])')) existing?.remove();
   else if (!existing) container.insertAdjacentHTML('beforeend', `<div class="empty-state">${sections[section].empty}</div>`);
 }
 
 function updateMoveButtons(section) {
-  const items = [...document.querySelectorAll(`#${sections[section].container} .item-card`)];
+  const items = [...document.querySelectorAll(`#${sections[section].container} .item-card:not([hidden])`)];
   items.forEach((item, index) => {
     item.querySelector('[data-move="up"]').disabled = index === 0;
     item.querySelector('[data-move="down"]').disabled = index === items.length - 1;
@@ -387,6 +390,10 @@ function updateItemSummary(section, item) {
   const summaryElement = item.querySelector('.coordinator-card-summary');
   if (!summaryElement) return;
   const summary = buildClosedSummary(section, getItemValues(section, item));
+  if (section === 'notes') {
+    item.hidden = (summary.title === wednesdayNote.subject && !isGloboComunidadeNoticeDay())
+      || (summary.title === emergencyBreakNote.subject && !isEmergencyBreakNoticeDay());
+  }
   const tags = [...summary.tags, ...summary.meta].filter(hasFilledSummaryValue);
   summaryElement.innerHTML = `
     <div class="closed-card-title">${escapeHtml(summary.title)}</div>
@@ -462,10 +469,12 @@ function addItem(section, values = {}, shouldSave = true) {
     beginHistoryAction();
     const container = item.parentElement;
     if (moveButton.dataset.move === 'up') {
-      const previous = item.previousElementSibling;
+      let previous = item.previousElementSibling;
+      while (previous?.hidden) previous = previous.previousElementSibling;
       if (previous?.classList.contains('item-card')) container.insertBefore(item, previous);
     } else {
-      const next = item.nextElementSibling;
+      let next = item.nextElementSibling;
+      while (next?.hidden) next = next.nextElementSibling;
       if (next?.classList.contains('item-card')) container.insertBefore(next, item);
     }
     updateMoveButtons(section);
@@ -779,6 +788,21 @@ function setReportDate(value = getTodayKey()) {
 
 function updateDayInfo() {
   setReportDate(dateInput.value || getTodayKey());
+  updateScheduledNotices();
+}
+
+function updateScheduledNotices() {
+  const cards = document.querySelectorAll('#notes .item-card');
+  for (const [note, show] of [
+    [wednesdayNote, isGloboComunidadeNoticeDay()],
+    [emergencyBreakNote, isEmergencyBreakNoticeDay()]
+  ]) {
+    const matches = [...cards].filter(card => card.querySelector('[data-field="subject"]').value === note.subject);
+    matches.forEach(card => { card.hidden = !show; });
+    if (show && !matches.length) addItem('notes', note, false);
+  }
+  updateEmpty('notes');
+  updateMoveButtons('notes');
 }
 
 function updateFooter() {
@@ -1043,9 +1067,6 @@ function applyDateDefaults() {
   const [year, month, day] = dateInput.value.split('-').map(Number);
   const dayOfWeek = new Date(year, month - 1, day).getDay();
 
-  if (day === 27 && !hasItemWithField('highlights', 'title', day27Highlight.title)) {
-    addItem('highlights', day27Highlight, false);
-  }
   updateEmpty('highlights');
   updateMoveButtons('highlights');
 
@@ -1058,11 +1079,7 @@ function applyDateDefaults() {
   updateEmpty('strategy');
   updateMoveButtons('strategy');
 
-  if (dayOfWeek === 3 && !hasItemWithField('notes', 'subject', wednesdayNote.subject)) {
-    addItem('notes', wednesdayNote, false);
-  }
-  updateEmpty('notes');
-  updateMoveButtons('notes');
+  updateScheduledNotices();
 
   if (dayOfWeek === 5 && !hasItemWithField('programs', 'name', fridayProgram.name)) {
     addItem('programs', fridayProgram, false);
@@ -1995,6 +2012,7 @@ function renderReportData(data) {
   clearReportFields();
   maestroDate = data?.maestroDate || '';
   if (data) {
+    data = moveEmergencyBreakNotice(data);
     activeStrategyTab = strategyTabForDate(data.reportDate || dateInput.value);
     strategyTabsState = normalizeStrategyTabs(data);
     Object.keys(sections).forEach(section => {

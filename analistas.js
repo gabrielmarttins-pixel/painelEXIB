@@ -7,7 +7,10 @@ const {
   teamCrests,
   countryCodes
 } = window.GloboConfig;
-const { weekdayNews, strategyPrograms, wednesdayNote, fridayProgram, day27Highlight } = window.GloboDefaults;
+const {
+  weekdayNews, strategyPrograms, wednesdayNote, fridayProgram, isGloboComunidadeNoticeDay,
+  emergencyBreakNote, isEmergencyBreakNoticeDay, moveEmergencyBreakNotice
+} = window.GloboDefaults;
 const {
   cleanReportData,
   createSupabaseClient,
@@ -347,11 +350,7 @@ function applyDefaults(data) {
   const dateValue = data.reportDate || todayKey();
   const [year, month, day] = dateValue.split('-').map(Number);
   const dayOfWeek = new Date(year, month - 1, day).getDay();
-  const next = { ...cleanReportData(data), reportDate: dateValue, weekday: data.weekday || weekdayFor(dateValue) };
-
-  if (day === 27 && !next.highlights.some(item => item.title === day27Highlight.title)) {
-    next.highlights = [...next.highlights, { ...day27Highlight, id: makeId() }];
-  }
+  const next = { ...moveEmergencyBreakNotice(cleanReportData(data)), reportDate: dateValue, weekday: data.weekday || weekdayFor(dateValue) };
   if (dayOfWeek >= 1 && dayOfWeek <= 5) {
     weekdayNews.forEach(item => {
       if (!next.news.some(news => news.name === item.name)) next.news.push({ ...item, id: makeId() });
@@ -360,7 +359,7 @@ function applyDefaults(data) {
   next.strategyTabs = normalizeStrategyTabs(next);
   next.strategy = next.strategyTabs[activeStrategyTab];
   next._persistentStrategyInitialized = true;
-  if (dayOfWeek === 3 && !next.notes.some(item => item.subject === wednesdayNote.subject)) {
+  if (isGloboComunidadeNoticeDay() && !next.notes.some(item => item.subject === wednesdayNote.subject)) {
     next.notes.push({ ...wednesdayNote, id: makeId() });
   }
   if (dayOfWeek === 5 && !next.programs.some(item => item.name === fridayProgram.name)) {
@@ -673,7 +672,15 @@ function renderPrograms() {
 }
 
 function renderNotes() {
-  const items = reportData.notes.filter(item => hasContent(item, ['subject', 'text']));
+  const showNotice = isGloboComunidadeNoticeDay();
+  const showEmergencyBreak = isEmergencyBreakNoticeDay();
+  const items = reportData.notes.filter(item =>
+    hasContent(item, ['subject', 'text'])
+    && (showNotice || item.subject !== wednesdayNote.subject)
+    && (showEmergencyBreak || item.subject !== emergencyBreakNote.subject)
+  );
+  if (showNotice && !items.some(item => item.subject === wednesdayNote.subject)) items.push(wednesdayNote);
+  if (showEmergencyBreak && !items.some(item => item.subject === emergencyBreakNote.subject)) items.push(emergencyBreakNote);
   setSectionVisibility('notesSection', items.length);
   document.querySelector('#notesView').innerHTML = items.map(item => `
     <article class="preview-card violet">
@@ -1388,6 +1395,7 @@ loadReport().catch(error => {
   if (lastUpdateStatus) lastUpdateStatus.textContent = 'Última atualização: modo local';
 });
 setInterval(() => {
+  renderNotes();
   if (activeEditor || isServiceHandoffActive()) return;
   if (hasPendingSync) saveOnline();
   else pollRemoteChanges();

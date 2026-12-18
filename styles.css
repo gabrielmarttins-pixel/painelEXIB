@@ -214,7 +214,7 @@ button:disabled{cursor:wait;opacity:.7}
   content: "!" / "Urgente";
   position: absolute;
   top: 9px;
-  left: 7px;
+  right: 9px;
   display: grid;
   place-items: center;
   width: 16px;

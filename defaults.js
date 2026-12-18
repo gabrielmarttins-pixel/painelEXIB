@@ -19,6 +19,15 @@ const wednesdayNote = {
   _default: true
 };
 
+const globoComunidadeWeekday = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  timeZone: 'America/Sao_Paulo'
+});
+
+function isGloboComunidadeNoticeDay(date = new Date()) {
+  return ['Wed', 'Thu'].includes(globoComunidadeWeekday.format(date));
+}
+
 const fridayProgram = {
   name: 'GLOBO COMUNIDADE',
   start: '',
@@ -28,19 +37,47 @@ const fridayProgram = {
   _default: true
 };
 
-const day27Highlight = {
-  title: 'Atualizar break de emergência',
-  details: 'Atualizar junto ao Mestre Íon o break de emergência',
+const emergencyBreakNote = {
+  subject: 'Atualizar break de emergência',
+  text: 'Atualizar junto ao Mestre Íon o break de emergência',
   category: 'Rotina',
-  priority: 'Alta',
   _default: true
 };
+
+const brasiliaDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Sao_Paulo', year: 'numeric', month: 'numeric', day: 'numeric'
+});
+
+function isEmergencyBreakNoticeDay(date = new Date()) {
+  const { year, month, day } = Object.fromEntries(
+    brasiliaDate.formatToParts(date).map(({ type, value }) => [type, Number(value)])
+  );
+  return new Date(Date.UTC(year, month, 0)).getUTCDate() - day < 7;
+}
+
+function moveEmergencyBreakNotice(data) {
+  const highlights = data.highlights || [];
+  const legacy = highlights.find(item => item.title === emergencyBreakNote.subject);
+  if (!legacy) return data;
+  const notes = data.notes || [];
+  return {
+    ...data,
+    highlights: highlights.filter(item => item.title !== emergencyBreakNote.subject),
+    notes: notes.some(item => item.subject === emergencyBreakNote.subject) ? notes : [
+      ...notes,
+      { ...emergencyBreakNote, id: legacy.id, text: legacy.details || emergencyBreakNote.text, category: legacy.category || emergencyBreakNote.category, _default: false }
+    ]
+  };
+}
 
 window.GloboDefaults = {
   weekdayNews,
   strategyPrograms,
   wednesdayNote,
+  isGloboComunidadeNoticeDay,
   fridayProgram,
-  day27Highlight
+  emergencyBreakNote,
+  isEmergencyBreakNoticeDay,
+  moveEmergencyBreakNotice
 };
 })();
