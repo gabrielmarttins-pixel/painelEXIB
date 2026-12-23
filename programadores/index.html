@@ -17,7 +17,7 @@
     <div class="top-actions">
       <span class="save-status" id="saveStatus">Carregando painel...</span>
       <span class="sync-meta" id="lastUpdateStatus">Última atualização: carregando...</span>
-      <button class="button secondary maestro-button" id="maestroButton" type="button">Conectar com Maestro</button>
+      <button class="button secondary maestro-button" id="maestroButton" type="button" hidden>Conectar com Maestro</button>
       <input id="maestroFileInput" type="file" accept=".csv,text/csv" hidden>
       <button class="button secondary" id="refreshButton" type="button">Atualizar dados</button>
     </div>
@@ -32,7 +32,7 @@
       </div>
     </section>
 
-    <section class="preview-hero analyst-hero">
+    <section class="preview-hero analyst-hero" hidden>
       <div>
         <p class="eyebrow">PAINEL DOS PROGRAMADORES</p>
         <h1>Painel de exibição</h1>
